@@ -35,7 +35,7 @@ bot.on("text", async (ctx) => {
 
     if (!gasto) return; // No parecía un gasto, el bot se queda callado
 
-    await crearGastoEnNotion(gasto, titular);
+    await crearGastoEnNotion(gasto, titular, bot);
 
     let confirmacion = `✅ Registrado: ${formatoMoneda(gasto.total)} — ${gasto.descripcion} (${gasto.categoria})`;
     if (gasto.tienda) confirmacion += `\n🏪 ${gasto.tienda}`;
@@ -76,7 +76,7 @@ bot.on("photo", async (ctx) => {
       return ctx.reply("No logré identificar un gasto claro en esa foto. ¿Puedes mandarla de nuevo o más de cerca?");
     }
 
-    await crearGastoEnNotion(gasto, titular);
+    await crearGastoEnNotion(gasto, titular, bot);
 
     let confirmacion = `✅ Registrado desde ticket: ${formatoMoneda(gasto.total)} — ${gasto.descripcion} (${gasto.categoria})`;
     if (gasto.tienda) confirmacion += `\n🏪 ${gasto.tienda}`;

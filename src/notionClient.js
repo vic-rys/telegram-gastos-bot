@@ -1,13 +1,17 @@
 import { Client } from "@notionhq/client";
+import { obtenerDatabaseIdVigente } from "./monthlyDatabaseManager.js";
 
-const notion = new Client({ auth: process.env.NOTION_API_KEY });
+const notion = new Client({ auth: process.env.NOTION_API_KEY, notionVersion: "2022-06-28" });
 
 /**
  * Crea una fila de gasto en la base de datos de Notion del mes actual.
  * @param {object} gasto - Datos ya extraídos por Claude
  * @param {string} titular - "Victor" | "Nubia", resuelto a partir de quién escribió en Telegram
+ * @param {import("telegraf").Telegraf} [bot] - para avisar si se crea una base nueva por cambio de mes
  */
-export async function crearGastoEnNotion(gasto, titular) {
+export async function crearGastoEnNotion(gasto, titular, bot) {
+  const databaseId = await obtenerDatabaseIdVigente(bot);
+
   const properties = {
     Descripción: {
       title: [{ text: { content: gasto.descripcion } }],
@@ -30,6 +34,7 @@ export async function crearGastoEnNotion(gasto, titular) {
   if (gasto.destino) {
     properties["Destino"] = { select: { name: gasto.destino } };
   }
+  properties["Moneda"] = { select: { name: gasto.moneda ?? "MXN" } };
   if (gasto.notas) {
     properties["Notas"] = { rich_text: [{ text: { content: gasto.notas } }] };
   }
@@ -41,7 +46,7 @@ export async function crearGastoEnNotion(gasto, titular) {
   }
 
   const page = await notion.pages.create({
-    parent: { database_id: process.env.NOTION_DATABASE_ID },
+    parent: { database_id: databaseId },
     properties,
   });
 
@@ -54,13 +59,14 @@ export async function crearGastoEnNotion(gasto, titular) {
  * NOTION_DATABASE_ID ya apunta solo al mes vigente.
  */
 export async function sumarGastosDelMes() {
+  const databaseId = await obtenerDatabaseIdVigente();
   let total = 0;
   let porCategoria = {};
   let cursor = undefined;
 
   do {
     const response = await notion.databases.query({
-      database_id: process.env.NOTION_DATABASE_ID,
+      database_id: databaseId,
       start_cursor: cursor,
       page_size: 100,
     });

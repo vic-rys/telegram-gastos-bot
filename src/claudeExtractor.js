@@ -16,6 +16,8 @@ const FORMAS_DE_PAGO = ["American Express", "Visa", "Mastercard", "Efectivo", "O
 
 const DESTINOS = ["Casa", "Empresa"];
 
+const MONEDAS = ["MXN", "USD", "EUR", "CAD", "Otra"];
+
 const registrarGastoTool = {
   name: "registrar_gasto",
   description:
@@ -59,6 +61,11 @@ const registrarGastoTool = {
         type: "string",
         enum: DESTINOS,
         description: "Si el gasto es para la casa o para la empresa. 'Casa' por default si no se especifica.",
+      },
+      moneda: {
+        type: "string",
+        enum: MONEDAS,
+        description: "Moneda del gasto. Si no se menciona explícitamente, asume 'MXN'.",
       },
       notas: {
         type: "string",
