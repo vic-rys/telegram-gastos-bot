@@ -15,6 +15,17 @@ function claveDelMes(date = new Date()) {
   return `${date.getFullYear()}-${date.getMonth()}`; // ej. "2026-6" para julio
 }
 
+// Convierte una clave "AAAA-M" (o una fecha) en un número comparable
+// cronológicamente, para poder distinguir "es un mes distinto" de
+// "ya quedó atrás" vs. "todavía no llega" (ej. si se adelantó a propósito).
+function numeroDeMes(claveOFecha) {
+  if (claveOFecha instanceof Date) {
+    return claveOFecha.getFullYear() * 12 + claveOFecha.getMonth();
+  }
+  const [anio, mes] = claveOFecha.split("-").map(Number);
+  return anio * 12 + mes;
+}
+
 export function nombreDelMes(date = new Date()) {
   return `${MESES[date.getMonth()]} ${date.getFullYear()}`;
 }
@@ -97,15 +108,19 @@ export async function obtenerDatabaseIdVigente(bot) {
   const config = leerConfig();
   const mesActual = claveDelMes();
 
-  if (config && config.mesClave === mesActual) {
-    return config.databaseId;
-  }
-
   if (!config) {
     // Primera vez que corre el bot: adopta el ID que ya está en .env como punto de partida.
     // No crea nada nuevo todavía, solo empieza a llevar el control desde aquí.
     guardarConfig({ databaseId: process.env.NOTION_DATABASE_ID, mesClave: mesActual });
     return process.env.NOTION_DATABASE_ID;
+  }
+
+  // Si el mes guardado es igual o va ADELANTE del real (ej. cambiaron de base
+  // a propósito antes de que empezara el mes en el calendario), se respeta tal
+  // cual y no se crea nada. Solo se dispara la creación cuando el mes real ya
+  // AVANZÓ más allá de lo que tenemos guardado.
+  if (numeroDeMes(config.mesClave) >= numeroDeMes(mesActual)) {
+    return config.databaseId;
   }
 
   // El mes cambió: clonar el esquema de la base anterior y crear la nueva
