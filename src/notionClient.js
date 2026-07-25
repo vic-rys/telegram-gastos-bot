@@ -3,6 +3,20 @@ import { obtenerDatabaseIdVigente } from "./monthlyDatabaseManager.js";
 
 const notion = new Client({ auth: process.env.NOTION_API_KEY, notionVersion: "2022-06-28" });
 
+// Cache en memoria de qué propiedades tiene cada base, para no consultarlo en cada gasto.
+// Se limpia solo si cambia el databaseId (cambio de mes), que es cuando de verdad puede cambiar el esquema.
+const cacheDeEsquemas = new Map();
+
+async function obtenerNombresDePropiedades(databaseId) {
+  if (cacheDeEsquemas.has(databaseId)) {
+    return cacheDeEsquemas.get(databaseId);
+  }
+  const database = await notion.databases.retrieve({ database_id: databaseId });
+  const nombres = new Set(Object.keys(database.properties));
+  cacheDeEsquemas.set(databaseId, nombres);
+  return nombres;
+}
+
 /**
  * Crea una fila de gasto en la base de datos de Notion del mes actual.
  * @param {object} gasto - Datos ya extraídos por Claude
@@ -11,6 +25,7 @@ const notion = new Client({ auth: process.env.NOTION_API_KEY, notionVersion: "20
  */
 export async function crearGastoEnNotion(gasto, titular, bot) {
   const databaseId = await obtenerDatabaseIdVigente(bot);
+  const propiedadesDisponibles = await obtenerNombresDePropiedades(databaseId);
 
   const properties = {
     Descripción: {
@@ -43,6 +58,17 @@ export async function crearGastoEnNotion(gasto, titular, bot) {
   }
   if (gasto.no_ticket) {
     properties["No. Ticket"] = { rich_text: [{ text: { content: gasto.no_ticket } }] };
+  }
+
+  // Si esta base (ej. creada a mano) no tiene alguna de estas columnas, la omitimos
+  // en vez de tronar. Avisamos una sola vez por columna faltante para que lo revisen.
+  for (const nombre of Object.keys(properties)) {
+    if (!propiedadesDisponibles.has(nombre)) {
+      console.warn(
+        `La base ${databaseId} no tiene la columna "${nombre}", se omitió ese dato para este gasto.`
+      );
+      delete properties[nombre];
+    }
   }
 
   const page = await notion.pages.create({
